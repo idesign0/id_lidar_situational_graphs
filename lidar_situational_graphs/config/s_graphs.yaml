@@ -8,7 +8,12 @@
     use_map2map_transform: false   # True if loading a previous posegraph for multi-session
 
     # Optimization params
-    g2o_solver_type: "lm_var_cholmod" # gn_var, gn_fix6_3, gn_var_cholmod, lm_var, lm_fix6_3, lm_var_cholmod
+    # lm_var, not lm_var_cholmod: the cholmod variants need a g2o built with SuiteSparse, which is
+    # not the case everywhere (Homebrew's g2o, for one), and g2o errors out at construction with
+    # "failed to allocate solver!!" when the named solver was never registered. lm_var is the same
+    # Levenberg-Marquardt variable-block algorithm backed by g2o's eigen solver, which every g2o
+    # build ships. Change this back to lm_var_cholmod where SuiteSparse is present and speed matters.
+    g2o_solver_type: "lm_var" # gn_var, gn_fix6_3, gn_var_cholmod, lm_var, lm_fix6_3, lm_var_cholmod
     # g2o_solver_type: "gn_var_cholmod" # gn_var, gn_fix6_3, gn_var_cholmod, lm_var, lm_fix6_3, lm_var_cholmod
     g2o_solver_num_iterations: 512
 

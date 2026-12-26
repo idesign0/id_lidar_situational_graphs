@@ -57,6 +57,26 @@ message(STATUS "PCL_LIBRARY_DIRS:" ${PCL_LIBRARY_DIRS})
 message(STATUS "PCL_DEFINITIONS:" ${PCL_DEFINITIONS})
 
 find_package(G2O REQUIRED)
+
+# S_GRAPHS_HAS_SUITESPARSE tells graph_slam.cpp which g2o solver libraries it may register. A g2o
+# built without SuiteSparse ships neither csparse nor cholmod -- Homebrew's does not -- and
+# registering a solver library that was not linked makes the link fail.
+if(G2O_SOLVER_CHOLMOD AND G2O_SOLVER_CSPARSE)
+  add_compile_definitions(S_GRAPHS_HAS_SUITESPARSE)
+  message(STATUS "s_graphs: g2o has SuiteSparse; cholmod and csparse solvers available")
+else()
+  # Cleared, not just skipped: FindG2O leaves these as "G2O_SOLVER_CHOLMOD-NOTFOUND", and passing
+  # that string to target_link_libraries is what produces "variables are used in this project, but
+  # they are set to NOTFOUND". The eigen solver is linked in their place and registers the same
+  # algorithms with an Eigen sparse Cholesky factorisation.
+  set(G2O_SOLVER_CHOLMOD "")
+  set(G2O_SOLVER_CSPARSE "")
+  if(NOT G2O_SOLVER_EIGEN)
+    find_library(G2O_SOLVER_EIGEN NAMES g2o_solver_eigen PATHS ${G2O_ROOT}/lib $ENV{G2O_ROOT}/lib)
+  endif()
+  message(STATUS "s_graphs: g2o has no SuiteSparse; using the eigen solver "
+                 "(same algorithms, Eigen sparse Cholesky instead of CHOLMOD): ${G2O_SOLVER_EIGEN}")
+endif()
 include_directories(SYSTEM ${G2O_INCLUDE_DIR} ${G2O_INCLUDE_DIRS})
 link_directories(${G2O_LIBRARY_DIRS})
 # link_libraries(${G2O_LIBRARIES})
@@ -107,8 +127,13 @@ SET(G2O_COMMON_LIBS
   ${G2O_CORE_LIBRARY}
   ${G2O_STUFF_LIBRARY}
   ${G2O_SOLVER_PCG}
-  ${G2O_SOLVER_CSPARSE}   # be aware of that CSPARSE is released under LGPL
-  ${G2O_SOLVER_CHOLMOD}   # be aware of that cholmod is released under GPL
+  # CSPARSE (LGPL) and CHOLMOD (GPL) come from SuiteSparse, and a g2o built without it ships neither
+  # -- Homebrew's g2o is exactly that, providing only the dense, eigen, pcg and structure_only
+  # solvers. Linking an empty variable makes CMake fail with "variables are used in this project, but
+  # they are set to NOTFOUND", so they are only linked when the finder actually located them.
+  ${G2O_SOLVER_CSPARSE}
+  ${G2O_SOLVER_CHOLMOD}
+  ${G2O_SOLVER_EIGEN}
   ${G2O_TYPES_SLAM3D}
   ${G2O_TYPES_SLAM3D_ADDONS})
 

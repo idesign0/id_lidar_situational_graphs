@@ -33,9 +33,16 @@
 #include <s_graphs/backend/graph_slam.hpp>
 
 G2O_USE_OPTIMIZATION_LIBRARY(pcg)
-G2O_USE_OPTIMIZATION_LIBRARY(cholmod)  // be aware of that cholmod brings GPL dependency
-G2O_USE_OPTIMIZATION_LIBRARY(
-    csparse)  // be aware of that csparse brings LGPL unless it is dynamically linked
+#ifdef S_GRAPHS_HAS_SUITESPARSE
+G2O_USE_OPTIMIZATION_LIBRARY(cholmod)  // GPL
+G2O_USE_OPTIMIZATION_LIBRARY(csparse)  // LGPL
+#else
+// g2o built without SuiteSparse has neither of these. Registering a solver library that was not
+// linked makes the link fail, so only the ones present are registered here; the eigen solver below
+// provides the same algorithms (lm_var, gn_var, gn_fix6_3, ...) with an Eigen sparse Cholesky
+// factorisation instead of CHOLMOD's. Slower on large graphs, same results.
+G2O_USE_OPTIMIZATION_LIBRARY(eigen)
+#endif
 
 namespace g2o {
 G2O_REGISTER_TYPE(EDGE_LOOP_CLOSURE, EdgeLoopClosure)
